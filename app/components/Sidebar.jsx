@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "../context/AuthContext";
 import {
   Search,
   Bookmark,
@@ -20,6 +21,12 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { user } = useAuth();
+
+  const currentPlan = typeof user === "object" && user?.plan ? `${user.plan} Plan` : "Free Plan";
+  const credits = typeof user === "object" && user?.credits !== undefined ? user.credits : 50;
+  const creditsLimit = typeof user === "object" && user?.planCreditsLimit !== undefined ? user.planCreditsLimit : 50;
+  const percentage = creditsLimit > 0 ? Math.min(100, Math.round((credits / creditsLimit) * 100)) : 0;
 
   return (
     <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-slate-200 bg-white">
@@ -81,21 +88,24 @@ export default function Sidebar() {
         {/* Plan card */}
         <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-[#f0f6ff] to-[#e8f0fb] p-4">
           <p className="text-xs font-semibold text-[#387ED1] uppercase tracking-wide mb-1">
-            Pro Plan
+            {currentPlan}
           </p>
           <p className="text-xs text-slate-600 mb-3">
-            4,280 of 5,000 credits used
+            {credits.toLocaleString()} of {creditsLimit.toLocaleString()} credits
           </p>
           {/* Progress bar */}
           <div className="h-1.5 w-full rounded-full bg-white/60">
             <div
-              className="h-1.5 rounded-full bg-[#387ED1]"
-              style={{ width: "85.6%" }}
+              className="h-1.5 rounded-full bg-[#387ED1] transition-all"
+              style={{ width: `${percentage}%` }}
             />
           </div>
-          <button className="mt-3 w-full rounded-lg bg-[#387ED1] py-1.5 text-xs font-semibold text-white hover:bg-[#2d6bb5] transition-colors">
-            Upgrade Plan
-          </button>
+          <Link
+            href="/settings"
+            className="mt-3 block text-center w-full rounded-lg bg-[#387ED1] py-1.5 text-xs font-semibold text-white hover:bg-[#2d6bb5] transition-colors"
+          >
+            Manage Plan
+          </Link>
         </div>
       </nav>
 

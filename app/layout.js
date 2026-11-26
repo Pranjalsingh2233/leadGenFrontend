@@ -1,5 +1,6 @@
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "./context/AuthContext";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -9,15 +10,16 @@ const inter = Inter({
 
 export const metadata = {
   title: "LeadGen Pro — B2B GMB Lead Scraper",
-  description:
-    "Discover, qualify, and export high-intent B2B leads from Google My Business at scale.",
+  description: "Discover, qualify, and export high-intent B2B leads from Google My Business at scale.",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-screen bg-[#f8f9fb] text-slate-900 antialiased">
-        {children}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

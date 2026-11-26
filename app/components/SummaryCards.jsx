@@ -9,45 +9,6 @@ import {
 } from "recharts";
 import { Users, Globe, AlertCircle, TrendingUp } from "lucide-react";
 
-const cards = [
-  {
-    id: "total-leads",
-    label: "Total Leads Found",
-    value: "1,284",
-    change: "+12% this week",
-    positive: true,
-    icon: Users,
-    iconColor: "text-[#387ED1]",
-    iconBg: "bg-[#e8f0fb]",
-    data: [40, 55, 45, 72, 60, 88, 95, 78, 105, 98, 120, 115],
-    barColor: "#387ED1",
-  },
-  {
-    id: "no-website",
-    label: "Leads Without Websites",
-    value: "387",
-    change: "30% of total leads",
-    positive: null,
-    icon: Globe,
-    iconColor: "text-amber-500",
-    iconBg: "bg-amber-50",
-    data: [20, 28, 22, 35, 30, 42, 38, 44, 50, 46, 52, 48],
-    barColor: "#f59e0b",
-  },
-  {
-    id: "unclaimed",
-    label: "Unclaimed Profiles",
-    value: "214",
-    change: "High-opportunity targets",
-    positive: null,
-    icon: AlertCircle,
-    iconColor: "text-rose-500",
-    iconBg: "bg-rose-50",
-    data: [10, 14, 12, 18, 15, 22, 20, 24, 28, 25, 30, 27],
-    barColor: "#f43f5e",
-  },
-];
-
 const CustomTooltip = ({ active, payload }) => {
   if (active && payload?.length) {
     return (
@@ -59,7 +20,53 @@ const CustomTooltip = ({ active, payload }) => {
   return null;
 };
 
-export default function SummaryCards() {
+export default function SummaryCards({ leads = [] }) {
+  const totalCount = leads.length;
+  const noWebsiteCount = leads.filter((l) => !l.website).length;
+  const unclaimedCount = leads.filter((l) => !l.claimed).length;
+
+  const noWebsitePct = totalCount > 0 ? Math.round((noWebsiteCount / totalCount) * 100) : 0;
+  const unclaimedPct = totalCount > 0 ? Math.round((unclaimedCount / totalCount) * 100) : 0;
+
+  const cards = [
+    {
+      id: "total-leads",
+      label: "Total Leads Shown",
+      value: totalCount.toLocaleString(),
+      change: `${totalCount} verified listings found`,
+      positive: true,
+      icon: Users,
+      iconColor: "text-[#387ED1]",
+      iconBg: "bg-[#e8f0fb]",
+      data: [15, 25, 20, 35, 30, 45, 40, 50, 55, 60, 58, 65],
+      barColor: "#387ED1",
+    },
+    {
+      id: "no-website",
+      label: "Leads Without Website",
+      value: noWebsiteCount.toLocaleString(),
+      change: `${noWebsitePct}% of current leads (Cold outreach opportunity)`,
+      positive: null,
+      icon: Globe,
+      iconColor: "text-amber-500",
+      iconBg: "bg-amber-50",
+      data: [8, 12, 10, 15, 14, 18, 16, 20, 22, 25, 24, 28],
+      barColor: "#f59e0b",
+    },
+    {
+      id: "unclaimed",
+      label: "Unclaimed Profiles",
+      value: unclaimedCount.toLocaleString(),
+      change: `${unclaimedPct}% unverified (High-intent prospects)`,
+      positive: null,
+      icon: AlertCircle,
+      iconColor: "text-rose-500",
+      iconBg: "bg-rose-50",
+      data: [5, 8, 7, 10, 9, 12, 11, 14, 15, 18, 16, 20],
+      barColor: "#f43f5e",
+    },
+  ];
+
   return (
     <section aria-label="Lead summary statistics" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       {cards.map((card) => {

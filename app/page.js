@@ -1,28 +1,200 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import SearchBar from "./components/SearchBar";
 import SummaryCards from "./components/SummaryCards";
 import LeadsTable from "./components/LeadsTable";
+import { searchLeads, saveLeads } from "../services/leadApi";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useAuth } from "./context/AuthContext";
 
 export default function DashboardPage() {
-  const [loading, setLoading] = useState(false);
-  const [hasSearched, setHasSearched] = useState(true); // true = show demo data
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
 
-  const handleSearch = () => {
-    setLoading(true);
-    setTimeout(() => {
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/login");
+  }, [user, authLoading, router]);
+
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [rawLeads, setRawLeads] = useState([]);
+  const [searchMeta, setSearchMeta] = useState(null);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  // Filter state for the 5 filter toggle buttons
+  const [filters, setFilters] = useState({
+    hasWebsite: false,
+    noWebsite: false,
+    unclaimed: false,
+    hasPhone: false,
+    minRating4: false,
+  });
+
+  // Client-side filtering on the fetched leads
+  const filteredLeads = useMemo(() => {
+    return rawLeads.filter((lead) => {
+      if (filters.hasWebsite && !lead.website) return false;
+      if (filters.noWebsite && lead.website) return false;
+      if (filters.unclaimed && lead.claimed) return false;
+      if (filters.hasPhone && !lead.phone) return false;
+      if (filters.minRating4 && Number(lead.rating || 0) < 4.0) return false;
+      return true;
+    });
+  }, [rawLeads, filters]);
+
+  if (authLoading) return null;
+
+  // Execute Search via backend API
+  const handleSearch = async ({ keyword, location, filters: currentFilters }) => {
+    try {
+      setLoading(true);
+      setErrorMsg("");
+      setSuccessMsg("");
+
+      const res = await searchLeads({
+        keyword,
+        location,
+        limit: 25,
+        minRating: currentFilters?.minRating4 ? 4 : 0,
+        isClaimed: currentFilters?.unclaimed ? false : undefined,
+      });
+
+      if (res?.success) {
+        const mapped = (res.businesses || []).map((b, idx) => ({
+          id: b.cid || b.placeId || `lead-${idx}-${Date.now()}`,
+          name: b.name || "Unnamed Business",
+          category: b.category || "Business",
+          city:
+            b.addressDetails?.city ||
+            b.addressDetails?.region ||
+            b.address ||
+            location,
+          phone: b.phone || (b.allPhones && b.allPhones[0]) || null,
+          website: !!(b.website || b.domain),
+          websiteUrl: b.website || b.domain || null,
+          claimed: b.isClaimed ?? false,
+          rating: b.rating?.value ?? 0,
+          reviews: b.rating?.totalReviews ?? 0,
+          googleMapsUrl: b.googleMapsUrl || null,
+          address: b.address || null,
+          raw: b,
+        }));
+
+        setRawLeads(mapped);
+        setSearchMeta(res.meta || null);
+        setHasSearched(true);
+      } else {
+        setErrorMsg(res?.message || "Failed to fetch leads from server.");
+      }
+    } catch (err) {
+      console.error("Search error:", err);
+      setErrorMsg(
+        err?.message || "Error searching leads. Please check backend connection."
+      );
+    } finally {
       setLoading(false);
-      setHasSearched(true);
-    }, 1800);
+    }
   };
 
+  // Save selected leads to MongoDB backend
+  const handleSaveLeads = async (leadsToSave) => {
+    if (!leadsToSave || leadsToSave.length === 0) return;
+
+    if (!user) {
+      setErrorMsg("Please sign in or create an account to save leads to your list.");
+      setTimeout(() => router.push("/login"), 1500);
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setErrorMsg("");
+      setSuccessMsg("");
+
+      const businessesPayload = leadsToSave.map((l) => l.raw || l);
+      const res = await saveLeads(businessesPayload);
+
+      if (res?.success) {
+        setSuccessMsg(
+          `Successfully saved ${res.savedCount || leadsToSave.length} leads to your database!`
+        );
+        setTimeout(() => setSuccessMsg(""), 5000);
+      } else {
+        setErrorMsg(res?.message || "Failed to save leads.");
+      }
+    } catch (err) {
+      console.error("Save error:", err);
+      if (err?.status === 401 || err?.originalError?.response?.status === 401) {
+        setErrorMsg("Session expired or not signed in. Redirecting to login...");
+        setTimeout(() => router.push("/login"), 1500);
+      } else {
+        setErrorMsg(err?.message || "Error saving leads to database.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Export to CSV
   const handleExport = (selectedIds) => {
-    // TODO: connect to backend CSV export endpoint
-    console.log("Exporting IDs:", [...selectedIds]);
-    alert(`Exporting ${selectedIds.size} leads to CSV…`);
+    const leadsToExport =
+      selectedIds && selectedIds.size > 0
+        ? filteredLeads.filter((l) => selectedIds.has(l.id))
+        : filteredLeads;
+
+    if (leadsToExport.length === 0) {
+      alert("No leads selected for export.");
+      return;
+    }
+
+    const headers = [
+      "Business Name",
+      "Category",
+      "City/Location",
+      "Phone",
+      "Has Website",
+      "Website URL",
+      "Status",
+      "Rating",
+      "Reviews",
+      "Full Address",
+      "Google Maps URL",
+    ];
+
+    const rows = leadsToExport.map((l) => [
+      `"${(l.name || "").replace(/"/g, '""')}"`,
+      `"${(l.category || "").replace(/"/g, '""')}"`,
+      `"${(l.city || "").replace(/"/g, '""')}"`,
+      `"${(l.phone || "").replace(/"/g, '""')}"`,
+      l.website ? "Yes" : "No",
+      `"${(l.websiteUrl || "").replace(/"/g, '""')}"`,
+      l.claimed ? "Claimed" : "Unclaimed",
+      l.rating || 0,
+      l.reviews || 0,
+      `"${(l.address || "").replace(/"/g, '""')}"`,
+      `"${(l.googleMapsUrl || "").replace(/"/g, '""')}"`,
+    ]);
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `leads_export_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
@@ -37,22 +209,49 @@ export default function DashboardPage() {
 
         {/* Page content */}
         <main className="flex-1 px-6 py-6 space-y-6">
-          {/* Hero Search */}
-          <SearchBar onSearch={handleSearch} loading={loading} />
+          {/* Status alerts */}
+          {errorMsg && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 animate-in fade-in">
+              <AlertCircle size={16} className="text-rose-500 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
 
-          {/* Results section (shown after search) */}
-          {hasSearched && (
+          {successMsg && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 animate-in fade-in">
+              <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {/* Hero Search with Country & State dropdowns and Filters */}
+          <SearchBar
+            onSearch={handleSearch}
+            loading={loading}
+            filters={filters}
+            onFilterChange={setFilters}
+          />
+
+          {/* Results section (shown after search or while loading) */}
+          {(hasSearched || loading) && (
             <div className="space-y-5 slide-in">
-              {/* Summary cards */}
-              <SummaryCards />
+              {/* Summary cards with live metrics */}
+              <SummaryCards leads={filteredLeads} />
 
-              {/* Leads table */}
-              <LeadsTable onExport={handleExport} />
+              {/* Leads table with live data */}
+              <LeadsTable
+                leads={filteredLeads}
+                totalRawCount={rawLeads.length}
+                loading={loading}
+                onExport={handleExport}
+                onSaveLeads={handleSaveLeads}
+                saving={saving}
+              />
             </div>
           )}
 
           {/* Empty state (before any search) */}
-          {!hasSearched && (
+          {!hasSearched && !loading && (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-24 text-center slide-in">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#e8f0fb]">
                 <svg
@@ -72,10 +271,11 @@ export default function DashboardPage() {
                 </svg>
               </div>
               <h3 className="text-base font-semibold text-slate-800">
-                No search yet
+                Ready to search leads
               </h3>
-              <p className="mt-1 max-w-xs text-sm text-slate-500">
-                Enter a keyword and location above to discover qualified B2B leads from Google My Business.
+              <p className="mt-1 max-w-sm text-sm text-slate-500">
+                Type a keyword, select a country and state from the dropdowns above,
+                and click Search to fetch verified B2B leads from Google My Business.
               </p>
             </div>
           )}
@@ -84,7 +284,7 @@ export default function DashboardPage() {
         {/* Footer */}
         <footer className="border-t border-slate-200 bg-white px-6 py-3">
           <p className="text-xs text-slate-400 text-center">
-            © 2026 LeadGen Pro · Data sourced from Google My Business · For commercial use only
+            © 2026 LeadGen Pro · Data sourced from Google My Business & DataForSEO
           </p>
         </footer>
       </div>
