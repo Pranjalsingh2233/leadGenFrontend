@@ -5,17 +5,28 @@ import apiClient from "../../services/apiClient";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);       // null = loading/checking, false = logged out, object = logged in user
+  const [user, setUser] = useState(null); // null = checking, false = logged out, object = logged in user
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize from localStorage and verify with backend
+  // Listen for 401 events emitted by apiClient
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setUser(false);
+      setToken(null);
+    };
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("auth:unauthorized", handleUnauthorized);
+  }, []);
+
+  // Verify session with backend on mount (only mark logged-in once verified or if server is unreachable with a token)
   useEffect(() => {
     let savedToken = null;
     let savedUser = null;
 
     try {
-      savedToken = localStorage.getItem("token");
+      const rawToken = localStorage.getItem("token");
+      savedToken = rawToken ? rawToken.trim().replace(/^"|"$/g, "") : null;
       if (savedToken === "undefined" || savedToken === "null" || !savedToken) {
         savedToken = null;
         localStorage.removeItem("token");
@@ -28,31 +39,40 @@ export function AuthProvider({ children }) {
       console.error("Error reading from storage:", e);
     }
 
-    if (savedToken && savedUser) {
-      setUser(savedUser);
-      setToken(savedToken);
-    }
-
-    // Verify session with backend (Authorization header is automatically passed by apiClient interceptor)
     apiClient.post("/user/")
-      .then(res => {
-        if (res.data.success && res.data.user) {
+      .then((res) => {
+        if (res.data?.success && res.data?.user) {
           const verifiedUser = typeof res.data.user === "object"
             ? res.data.user
             : { username: res.data.user };
           setUser(verifiedUser);
+          if (savedToken) setToken(savedToken);
           try {
             localStorage.setItem("user", JSON.stringify(verifiedUser));
           } catch (e) {}
-        } else if (!savedToken) {
+        } else {
           setUser(false);
           setToken(null);
+          try {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+          } catch (e) {}
         }
       })
-      .catch(() => {
-        if (!savedToken) {
+      .catch((err) => {
+        const status = err?.status;
+        // If backend explicitly rejected the token/session (401/404), clear stale storage
+        if (status === 401 || status === 404 || !savedToken || !savedUser) {
           setUser(false);
           setToken(null);
+          try {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+          } catch (e) {}
+        } else {
+          // Network/5xx fallback: preserve cached session temporarily
+          setUser(savedUser);
+          setToken(savedToken);
         }
       })
       .finally(() => setLoading(false));
@@ -63,17 +83,32 @@ export function AuthProvider({ children }) {
       ? userData
       : { username: userData };
 
+    const cleanToken = authToken ? String(authToken).trim().replace(/^"|"$/g, "") : null;
+
     setUser(formattedUser);
-    setToken(authToken);
+    setToken(cleanToken);
 
     try {
-      if (authToken) {
-        localStorage.setItem("token", authToken);
+      if (cleanToken) {
+        localStorage.setItem("token", cleanToken);
       }
       localStorage.setItem("user", JSON.stringify(formattedUser));
     } catch (e) {
       console.error("Error saving to storage:", e);
     }
+  }, []);
+
+  const updateUser = useCallback((partialData) => {
+    setUser((prev) => {
+      if (!prev || prev === false) return prev;
+      const updated = typeof prev === "object"
+        ? { ...prev, ...partialData }
+        : { username: prev, ...partialData };
+      try {
+        localStorage.setItem("user", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
   }, []);
 
   const logout = useCallback(async () => {
@@ -94,7 +129,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

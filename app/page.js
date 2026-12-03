@@ -12,7 +12,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "./context/AuthContext";
 
 export default function DashboardPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, updateUser } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -89,14 +89,22 @@ export default function DashboardPage() {
         setRawLeads(mapped);
         setSearchMeta(res.meta || null);
         setHasSearched(true);
+        if (res.meta?.creditsRemaining !== undefined) {
+          updateUser({ credits: res.meta.creditsRemaining });
+        }
       } else {
         setErrorMsg(res?.message || "Failed to fetch leads from server.");
       }
     } catch (err) {
       console.error("Search error:", err);
-      setErrorMsg(
-        err?.message || "Error searching leads. Please check backend connection."
-      );
+      if (err?.status === 401) {
+        setErrorMsg("Session expired or not signed in. Redirecting to login...");
+        setTimeout(() => router.push("/login"), 1500);
+      } else {
+        setErrorMsg(
+          err?.message || "Error searching leads. Please check backend connection."
+        );
+      }
     } finally {
       setLoading(false);
     }

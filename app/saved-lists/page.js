@@ -79,16 +79,27 @@ export default function SavedListsPage() {
   }, [user, authLoading, router]);
 
   useEffect(() => {
-    if (!user) return;
-    setLoading(true);
+    if (authLoading || !user) return;
+    let isMounted = true;
     apiClient.get("/lead/saved")
       .then(res => {
+        if (!isMounted) return;
         if (res.data.success) setLeads(res.data.leads);
         else setError(res.data.message || "Failed to load saved leads");
       })
-      .catch(err => setError(err.message || "Failed to load saved leads"))
-      .finally(() => setLoading(false));
-  }, [user]);
+      .catch(err => {
+        if (!isMounted) return;
+        if (err?.status === 401) {
+          router.push("/login");
+          return;
+        }
+        setError(err.message || "Failed to load saved leads");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => { isMounted = false; };
+  }, [user, authLoading, router]);
 
   const handleStatusUpdate = (leadId, newStatus) => {
     setLeads(prev => prev.map(l => l._id === leadId ? { ...l, status: newStatus } : l));

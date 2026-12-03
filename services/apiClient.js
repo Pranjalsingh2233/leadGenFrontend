@@ -16,8 +16,9 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     if (typeof window !== "undefined") {
-      const token = localStorage.getItem("token");
-      if (token && token !== "undefined" && token !== "null" && token.trim() !== "") {
+      const rawToken = localStorage.getItem("token");
+      const token = rawToken ? rawToken.trim().replace(/^"|"$/g, "") : "";
+      if (token && token !== "undefined" && token !== "null") {
         config.headers.Authorization = `Bearer ${token}`;
       } else {
         delete config.headers.Authorization;
@@ -28,16 +29,29 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for unified error formatting
+// Response interceptor for unified error formatting & expired session cleanup
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error.response?.status;
+    const reqUrl = error.config?.url || "";
+    const isAuthAttempt =
+      reqUrl.includes("/user/login") ||
+      reqUrl.includes("/user/signup") ||
+      reqUrl.includes("/user/verify-otp");
+
+    if (typeof window !== "undefined" && status === 401 && !isAuthAttempt) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.dispatchEvent(new Event("auth:unauthorized"));
+    }
+
     const message =
       error.response?.data?.message ||
       error.message ||
       "An unexpected error occurred";
     return Promise.reject({
-      status: error.response?.status,
+      status,
       message,
       data: error.response?.data,
       originalError: error,
