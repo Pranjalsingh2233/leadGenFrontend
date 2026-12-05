@@ -7,8 +7,8 @@ import Header from "./components/Header";
 import SearchBar from "./components/SearchBar";
 import SummaryCards from "./components/SummaryCards";
 import LeadsTable from "./components/LeadsTable";
-import { searchLeads, saveLeads } from "../services/leadApi";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { searchLeads, saveLeads, getLists, createList } from "../services/leadApi";
+import { toast } from "sonner";
 import { useAuth } from "./context/AuthContext";
 
 export default function DashboardPage() {
@@ -24,8 +24,24 @@ export default function DashboardPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [rawLeads, setRawLeads] = useState([]);
   const [searchMeta, setSearchMeta] = useState(null);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+  const [lists, setLists] = useState([]);
+  const [selectedListId, setSelectedListId] = useState("");
+
+  // Fetch user's custom lists for the Save-to-List picker
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let isMounted = true;
+    getLists()
+      .then((res) => {
+        if (isMounted && res?.success) {
+          setLists(res.lists || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [user, authLoading]);
 
   // Filter state for the 5 filter toggle buttons
   const [filters, setFilters] = useState({
@@ -51,16 +67,14 @@ export default function DashboardPage() {
   if (authLoading) return null;
 
   // Execute Search via backend API
-  const handleSearch = async ({ keyword, location, filters: currentFilters }) => {
+  const handleSearch = async ({ keyword, location, limit = 10, filters: currentFilters }) => {
     try {
       setLoading(true);
-      setErrorMsg("");
-      setSuccessMsg("");
 
       const res = await searchLeads({
         keyword,
         location,
-        limit: 25,
+        limit,
         minRating: currentFilters?.minRating4 ? 4 : 0,
         isClaimed: currentFilters?.unclaimed ? false : undefined,
       });
@@ -92,16 +106,17 @@ export default function DashboardPage() {
         if (res.meta?.creditsRemaining !== undefined) {
           updateUser({ credits: res.meta.creditsRemaining });
         }
+        toast.success(`Found ${mapped.length} leads for "${keyword}".`);
       } else {
-        setErrorMsg(res?.message || "Failed to fetch leads from server.");
+        toast.error(res?.message || "Failed to fetch leads from server.");
       }
     } catch (err) {
       console.error("Search error:", err);
       if (err?.status === 401) {
-        setErrorMsg("Session expired or not signed in. Redirecting to login...");
+        toast.error("Session expired or not signed in. Redirecting to login...");
         setTimeout(() => router.push("/login"), 1500);
       } else {
-        setErrorMsg(
+        toast.error(
           err?.message || "Error searching leads. Please check backend connection."
         );
       }
@@ -110,39 +125,58 @@ export default function DashboardPage() {
     }
   };
 
+  // Quick create list from search table toolbar
+  const handleQuickCreateList = async () => {
+    const name = window.prompt("Enter a name for the new list:");
+    if (!name || !name.trim()) return;
+    try {
+      const res = await createList({ name: name.trim() });
+      if (res?.success && res.list) {
+        setLists((prev) => [res.list, ...prev]);
+        setSelectedListId(res.list._id);
+        toast.success(`List "${res.list.name}" created and selected.`);
+      } else {
+        toast.error(res?.message || "Failed to create list.");
+      }
+    } catch (err) {
+      toast.error(err?.message || "Could not create list.");
+    }
+  };
+
   // Save selected leads to MongoDB backend
   const handleSaveLeads = async (leadsToSave) => {
     if (!leadsToSave || leadsToSave.length === 0) return;
 
     if (!user) {
-      setErrorMsg("Please sign in or create an account to save leads to your list.");
+      toast.error("Please sign in or create an account to save leads to your list.");
       setTimeout(() => router.push("/login"), 1500);
       return;
     }
 
     try {
       setSaving(true);
-      setErrorMsg("");
-      setSuccessMsg("");
 
       const businessesPayload = leadsToSave.map((l) => l.raw || l);
-      const res = await saveLeads(businessesPayload);
+      const listIds = selectedListId ? [selectedListId] : [];
+      const res = await saveLeads(businessesPayload, listIds);
 
       if (res?.success) {
-        setSuccessMsg(
-          `Successfully saved ${res.savedCount || leadsToSave.length} leads to your database!`
+        const listName = lists.find((l) => l._id === selectedListId)?.name;
+        toast.success(
+          listName
+            ? `Saved ${res.savedCount || leadsToSave.length} lead(s) to "${listName}"!`
+            : `Successfully saved ${res.savedCount || leadsToSave.length} lead(s)!`
         );
-        setTimeout(() => setSuccessMsg(""), 5000);
       } else {
-        setErrorMsg(res?.message || "Failed to save leads.");
+        toast.error(res?.message || "Failed to save leads.");
       }
     } catch (err) {
       console.error("Save error:", err);
       if (err?.status === 401 || err?.originalError?.response?.status === 401) {
-        setErrorMsg("Session expired or not signed in. Redirecting to login...");
+        toast.error("Session expired or not signed in. Redirecting to login...");
         setTimeout(() => router.push("/login"), 1500);
       } else {
-        setErrorMsg(err?.message || "Error saving leads to database.");
+        toast.error(err?.message || "Error saving leads to database.");
       }
     } finally {
       setSaving(false);
@@ -157,7 +191,7 @@ export default function DashboardPage() {
         : filteredLeads;
 
     if (leadsToExport.length === 0) {
-      alert("No leads selected for export.");
+      toast.error("No leads selected for export.");
       return;
     }
 
@@ -217,21 +251,6 @@ export default function DashboardPage() {
 
         {/* Page content */}
         <main className="flex-1 px-6 py-6 space-y-6">
-          {/* Status alerts */}
-          {errorMsg && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 animate-in fade-in">
-              <AlertCircle size={16} className="text-rose-500 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 animate-in fade-in">
-              <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
           {/* Hero Search with Country & State dropdowns and Filters */}
           <SearchBar
             onSearch={handleSearch}
@@ -254,6 +273,10 @@ export default function DashboardPage() {
                 onExport={handleExport}
                 onSaveLeads={handleSaveLeads}
                 saving={saving}
+                lists={lists}
+                selectedListId={selectedListId}
+                onSelectListChange={setSelectedListId}
+                onQuickCreateList={handleQuickCreateList}
               />
             </div>
           )}

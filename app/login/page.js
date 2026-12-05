@@ -2,31 +2,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Zap, Mail, Lock, AlertCircle, Loader2 } from "lucide-react";
-import apiClient from "../../services/apiClient";
+import { Zap, Mail, Lock, Loader2 } from "lucide-react";
+import { loginUser } from "../../services/userApi";
 import { useAuth } from "../context/AuthContext";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
   const [form, setForm] = useState({ email: "", password: "" });
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
     try {
-      const res = await apiClient.post("/user/login", form);
-      if (res.data.success) {
-        login(res.data.user, res.data.token);
+      const res = await loginUser(form);
+      if (res.success) {
+        login(res.user, res.token);
+        toast.success("Signed in successfully!");
         router.push("/");
       } else {
-        setError(res.data.message || "Login failed");
+        toast.error(res.message || "Login failed");
       }
     } catch (err) {
-      setError(err.message || "Something went wrong");
+      toast.error(err.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -49,13 +49,6 @@ export default function LoginPage() {
           <h1 className="text-xl font-bold text-slate-900 mb-1">Welcome back</h1>
           <p className="text-sm text-slate-500 mb-6">Sign in to your account</p>
 
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700 mb-5">
-              <AlertCircle size={14} className="shrink-0" />
-              {error}
-            </div>
-          )}
-
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">Email</label>
@@ -73,7 +66,15 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Password</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-slate-700">Password</label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-[#387ED1] hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input

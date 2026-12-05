@@ -5,11 +5,12 @@ import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import { useAuth } from "../context/AuthContext";
 import apiClient from "../../services/apiClient";
+import { toast } from "sonner";
 import {
   BarChart, Bar, ResponsiveContainer, Tooltip, Cell,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { Zap, TrendingUp, DollarSign, Activity, Loader2, AlertCircle, Search } from "lucide-react";
+import { Zap, TrendingUp, DollarSign, Activity, Loader2, Search } from "lucide-react";
 
 export default function ApiUsagePage() {
   const { user, loading: authLoading, updateUser } = useAuth();
@@ -17,7 +18,6 @@ export default function ApiUsagePage() {
 
   const [usageData, setUsageData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const userId = typeof user === "object" && user !== null ? (user.id || user.username) : user;
 
@@ -42,7 +42,7 @@ export default function ApiUsagePage() {
             });
           }
         } else {
-          setError(res.data?.message || "Failed to load usage statistics.");
+          toast.error(res.data?.message || "Failed to load usage statistics.");
         }
       })
       .catch((err) => {
@@ -51,7 +51,7 @@ export default function ApiUsagePage() {
           router.push("/login");
           return;
         }
-        setError(err?.message || "Failed to load API usage.");
+        toast.error(err?.message || "Failed to load API usage.");
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -123,13 +123,6 @@ export default function ApiUsagePage() {
               Monitor your real-time credit balance, searches, and DataForSEO costs.
             </p>
           </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-              <AlertCircle size={15} className="shrink-0" />
-              {error}
-            </div>
-          )}
 
           {loading ? (
             <div className="flex items-center justify-center py-24 text-slate-400">

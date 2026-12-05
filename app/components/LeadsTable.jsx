@@ -13,6 +13,7 @@ import {
   Bookmark,
   MapPin,
   Download,
+  FolderPlus,
 } from "lucide-react";
 
 function WebsitePill({ hasWebsite }) {
@@ -55,6 +56,10 @@ export default function LeadsTable({
   onExport,
   onSaveLeads,
   saving = false,
+  lists = [],
+  selectedListId = "",
+  onSelectListChange,
+  onQuickCreateList,
 }) {
   const [selected, setSelected] = useState(new Set());
   const [sortField, setSortField] = useState("name");
@@ -137,7 +142,36 @@ export default function LeadsTable({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Target List Picker for Saving */}
+            {leads.length > 0 && onSelectListChange && (
+              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+                <FolderPlus size={13} className="text-[#387ED1] shrink-0" />
+                <select
+                  aria-label="Save to list"
+                  value={selectedListId}
+                  onChange={(e) => {
+                    if (e.target.value === "__create__") {
+                      onQuickCreateList?.();
+                    } else {
+                      onSelectListChange(e.target.value);
+                    }
+                  }}
+                  className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none cursor-pointer pr-1"
+                >
+                  <option value="">Save to: All Leads (No list)</option>
+                  {lists.map((list) => (
+                    <option key={list._id} value={list._id}>
+                      List: {list.name}
+                    </option>
+                  ))}
+                  {onQuickCreateList && (
+                    <option value="__create__">+ Create new list…</option>
+                  )}
+                </select>
+              </div>
+            )}
+
             {selected.size > 0 && (
               <>
                 <button

@@ -1,25 +1,14 @@
 import apiClient from "./apiClient";
 
 /**
- * Lead API Services connecting to backend /api/lead routes
+ * Lead & List API Services connecting to backend /api/lead and /api/lists routes
  */
 
-/**
- * Fetch all available countries for lead search
- * Route: GET /api/lead/country
- * @returns {Promise<{ success: boolean, data: Array }>}
- */
 export const getCountries = async () => {
   const response = await apiClient.get("/lead/country");
   return response.data;
 };
 
-/**
- * Fetch states/regions for a given country code
- * Route: GET /api/lead/state?countryCode=IN
- * @param {string} countryCode - ISO 2-letter country code (e.g., 'IN', 'US')
- * @returns {Promise<{ success: boolean, data: Array }>}
- */
 export const getStatesByCountry = async (countryCode) => {
   const response = await apiClient.get("/lead/state", {
     params: { countryCode },
@@ -27,19 +16,6 @@ export const getStatesByCountry = async (countryCode) => {
   return response.data;
 };
 
-/**
- * Search leads from Google My Business via DataForSEO & Geocoding
- * Route: POST /api/lead/search
- * @param {Object} searchParams
- * @param {string} searchParams.keyword - Required (e.g. "Plumber")
- * @param {string} searchParams.location - Required (e.g. "Mumbai" or "New York")
- * @param {Array<string>} [searchParams.categories] - Optional categories
- * @param {number} [searchParams.limit=10] - Number of leads to return
- * @param {number} [searchParams.minRating=0] - Filter by minimum rating
- * @param {boolean} [searchParams.isClaimed=true] - Filter by GMB claimed status
- * @param {string} [searchParams.orderBy="rating.value,desc"] - Sorting order
- * @returns {Promise<{ success: boolean, meta: Object, businesses: Array }>}
- */
 export const searchLeads = async ({
   keyword,
   location,
@@ -61,41 +37,63 @@ export const searchLeads = async ({
   return response.data;
 };
 
-/**
- * Save selected businesses/leads to the database
- * Route: POST /api/lead/save
- * @param {Array<Object>} businesses - List of formatted business objects to save
- * @returns {Promise<{ success: boolean, savedCount: number, leads: Array }>}
- */
-export const saveLeads = async (businesses) => {
-  const response = await apiClient.post("/lead/save", { businesses });
+export const saveLeads = async (businesses, listIds = []) => {
+  const payload = { businesses };
+  if (Array.isArray(listIds) && listIds.length > 0) {
+    payload.listIds = listIds;
+  }
+  const response = await apiClient.post("/lead/save", payload);
   return response.data;
 };
 
-/**
- * Fetch all saved leads for the logged-in user
- * Route: GET /api/lead/saved
- */
-export const getSavedLeads = async () => {
-  const response = await apiClient.get("/lead/saved");
+export const getSavedLeads = async (listId = null) => {
+  const response = await apiClient.get("/lead/saved", {
+    params: listId ? { listId } : {},
+  });
   return response.data;
 };
 
-/**
- * Update a saved lead's status or listIds
- * Route: PATCH /api/lead/saved/:id
- */
 export const updateSavedLead = async (id, updates) => {
   const response = await apiClient.patch(`/lead/saved/${id}`, updates);
   return response.data;
 };
 
-/**
- * Delete a saved lead
- * Route: DELETE /api/lead/saved/:id
- */
 export const deleteSavedLead = async (id) => {
   const response = await apiClient.delete(`/lead/saved/${id}`);
+  return response.data;
+};
+
+// ── Custom Lists (/api/lists) ────────────────────────────────────────────────
+
+export const getLists = async () => {
+  const response = await apiClient.get("/lists");
+  return response.data;
+};
+
+export const createList = async ({ name, description = "", color = "#387ED1" }) => {
+  const response = await apiClient.post("/lists", { name, description, color });
+  return response.data;
+};
+
+export const updateList = async (id, updates) => {
+  const response = await apiClient.patch(`/lists/${id}`, updates);
+  return response.data;
+};
+
+export const deleteList = async (id) => {
+  const response = await apiClient.delete(`/lists/${id}`);
+  return response.data;
+};
+
+export const addLeadsToList = async (listId, leadIds) => {
+  const response = await apiClient.post(`/lists/${listId}/leads`, { leadIds });
+  return response.data;
+};
+
+export const removeLeadsFromList = async (listId, leadIds) => {
+  const response = await apiClient.delete(`/lists/${listId}/leads`, {
+    data: { leadIds },
+  });
   return response.data;
 };
 
@@ -107,6 +105,12 @@ const leadApi = {
   getSavedLeads,
   updateSavedLead,
   deleteSavedLead,
+  getLists,
+  createList,
+  updateList,
+  deleteList,
+  addLeadsToList,
+  removeLeadsFromList,
 };
 
 export default leadApi;

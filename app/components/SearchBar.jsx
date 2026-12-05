@@ -15,6 +15,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { getCountries, getStatesByCountry } from "../../services/leadApi";
+import { toast } from "sonner";
 
 export default function SearchBar({
   onSearch,
@@ -23,6 +24,7 @@ export default function SearchBar({
   onFilterChange,
 }) {
   const [keyword, setKeyword] = useState("");
+  const [limit, setLimit] = useState(10);
 
   // Country state
   const [countries, setCountries] = useState([]);
@@ -70,18 +72,12 @@ export default function SearchBar({
 
   // 2. Fetch states when selectedCountry changes
   useEffect(() => {
-    if (!selectedCountry?.isoCode) {
-      setStates([]);
-      setSelectedState("");
-      return;
-    }
+    if (!selectedCountry?.isoCode) return;
 
     let isMounted = true;
     async function loadStates() {
       try {
         setLoadingStates(true);
-        setSelectedState("");
-        setStateSearch("");
         const res = await getStatesByCountry(selectedCountry.isoCode);
         if (res?.success && Array.isArray(res.data) && isMounted) {
           const rawLocations = res.data;
@@ -164,9 +160,11 @@ export default function SearchBar({
     c.name.toLowerCase().includes(countrySearch.toLowerCase())
   );
 
-  const filteredStates = states.filter((s) =>
-    s.cleanName.toLowerCase().includes(stateSearch.toLowerCase())
-  );
+  const filteredStates = selectedCountry?.isoCode
+    ? states.filter((s) =>
+        s.cleanName.toLowerCase().includes(stateSearch.toLowerCase())
+      )
+    : [];
 
   // Toggle filter buttons
   const handleToggleFilter = (filterKey) => {
@@ -202,11 +200,11 @@ export default function SearchBar({
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
     if (!keyword.trim()) {
-      alert("Please enter a search keyword (e.g., Plumbers, Dentists).");
+      toast.error("Please enter a search keyword (e.g., Plumbers, Dentists).");
       return;
     }
     if (!selectedCountry) {
-      alert("Please select a Country.");
+      toast.error("Please select a Country.");
       return;
     }
 
@@ -218,6 +216,7 @@ export default function SearchBar({
       location: selectedState
         ? `${selectedState}, ${selectedCountry.name}`
         : selectedCountry.name,
+      limit,
       filters,
     });
   };
@@ -282,7 +281,9 @@ export default function SearchBar({
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedCountry(null);
+                        setStates([]);
                         setSelectedState("");
+                        setStateSearch("");
                       }}
                       className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
                     >
@@ -317,6 +318,8 @@ export default function SearchBar({
                             key={c.isoCode}
                             onClick={() => {
                               setSelectedCountry(c);
+                              setSelectedState("");
+                              setStateSearch("");
                               setIsCountryOpen(false);
                               setCountrySearch("");
                             }}
@@ -558,17 +561,36 @@ export default function SearchBar({
             {filters?.minRating4 && <Check size={11} strokeWidth={2.5} />}
           </button>
 
-          {/* Reset Filters button */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#387ED1] transition-colors"
-            >
-              <RotateCcw size={11} />
-              Reset filters
-            </button>
-          )}
+          {/* Reset Filters + Results Limit Selector */}
+          <div className="ml-auto flex items-center gap-3">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#387ED1] transition-colors"
+              >
+                <RotateCcw size={11} />
+                Reset filters
+              </button>
+            )}
+
+            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1">
+              <span className="text-xs text-slate-500">Fetch:</span>
+              <select
+                id="leads-limit-select"
+                aria-label="Number of leads to fetch"
+                value={limit}
+                onChange={(e) => setLimit(Number(e.target.value))}
+                className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
+              >
+                <option value={5}>5 leads (1 credit)</option>
+                <option value={10}>10 leads (1 credit)</option>
+                <option value={25}>25 leads (1 credit)</option>
+                <option value={50}>50 leads (2 credits)</option>
+                <option value={100}>100 leads (4 credits)</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
     </section>

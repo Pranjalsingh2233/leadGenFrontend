@@ -2,35 +2,35 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Zap, Mail, Lock, User, AlertCircle, Loader2 } from "lucide-react";
-import apiClient from "../../services/apiClient";
+import { Zap, Mail, Lock, User, Loader2 } from "lucide-react";
+import { signupUser } from "../../services/userApi";
 import { useAuth } from "../context/AuthContext";
+import { toast } from "sonner";
 
 export default function SignupPage() {
   const router = useRouter();
   const { login } = useAuth();
   const [form, setForm] = useState({ username: "", email: "", password: "" });
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     if (form.password.length < 6) {
-      setError("Password must be at least 6 characters");
+      toast.error("Password must be at least 6 characters");
       return;
     }
     setLoading(true);
     try {
-      const res = await apiClient.post("/user/signup", form);
-      if (res.data.success) {
-        login(res.data.user, res.data.token);
-        router.push("/");
+      const res = await signupUser(form);
+      if (res.success) {
+        login(res.user, res.token);
+        toast.success("Account created! Check your email for the verification code.");
+        router.push(`/verify-otp?email=${encodeURIComponent(form.email.trim())}`);
       } else {
-        setError(res.data.message || "Signup failed");
+        toast.error(res.message || "Signup failed");
       }
     } catch (err) {
-      setError(err.message || "Something went wrong");
+      toast.error(err.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -52,13 +52,6 @@ export default function SignupPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900 mb-1">Create your account</h1>
           <p className="text-sm text-slate-500 mb-6">Start finding leads for free</p>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700 mb-5">
-              <AlertCircle size={14} className="shrink-0" />
-              {error}
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

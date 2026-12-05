@@ -1,6 +1,7 @@
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "./context/AuthContext";
+import { Toaster } from "sonner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -19,6 +20,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-[#f8f9fb] text-slate-900 antialiased">
         <AuthProvider>
           {children}
+          <Toaster richColors position="top-right" closeButton />
         </AuthProvider>
       </body>
     </html>
