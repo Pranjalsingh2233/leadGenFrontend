@@ -3,7 +3,6 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Zap,
   Mail,
   ShieldCheck,
   CheckCircle2,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 import { verifyOtp, resendOtp } from "../../services/userApi";
 import { useAuth } from "../context/AuthContext";
+import AuthShell from "../components/AuthShell";
 import { toast } from "sonner";
 
 function VerifyOtpForm() {
@@ -259,29 +259,16 @@ function VerifyOtpForm() {
 
 export default function VerifyOtpPage() {
   return (
-    <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#387ED1]">
-            <Zap size={18} className="text-white fill-white" />
+    <AuthShell>
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center py-8 text-slate-400 text-xs">
+            <Loader2 size={18} className="animate-spin mr-2" /> Loading…
           </div>
-          <span className="text-xl font-bold text-slate-900 tracking-tight">
-            LeadGen<span className="text-[#387ED1]">Pro</span>
-          </span>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center py-8 text-slate-400 text-xs">
-                <Loader2 size={18} className="animate-spin mr-2" /> Loading…
-              </div>
-            }
-          >
-            <VerifyOtpForm />
-          </Suspense>
-        </div>
-      </div>
-    </div>
+        }
+      >
+        <VerifyOtpForm />
+      </Suspense>
+    </AuthShell>
   );
 }

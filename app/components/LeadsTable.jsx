@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import * as Checkbox from "@radix-ui/react-checkbox";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
@@ -14,15 +14,21 @@ import {
   MapPin,
   Download,
   FolderPlus,
+  Eye,
+  Loader2,
+  Camera,
+  DatabaseZap,
 } from "lucide-react";
+import CreateListDialog from "./CreateListDialog";
+import BusinessAvatar from "./BusinessAvatar";
 
-function WebsitePill({ hasWebsite }) {
+function WebsitePill({ hasWebsite, url }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
         hasWebsite
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-rose-50 text-rose-700"
+          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
+          : "bg-rose-50 text-rose-700 ring-1 ring-rose-200/70"
       }`}
     >
       <span
@@ -30,7 +36,7 @@ function WebsitePill({ hasWebsite }) {
           hasWebsite ? "bg-emerald-500" : "bg-rose-500"
         }`}
       />
-      {hasWebsite ? "Has Website" : "No Website"}
+      {hasWebsite ? (url ? "Website" : "Has Website") : "No Website"}
     </span>
   );
 }
@@ -38,10 +44,10 @@ function WebsitePill({ hasWebsite }) {
 function ClaimedPill({ claimed }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
         claimed
           ? "bg-slate-100 text-slate-600"
-          : "bg-amber-50 text-amber-700 font-semibold"
+          : "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70 font-semibold"
       }`}
     >
       {claimed ? "Claimed" : "Unclaimed"}
@@ -52,18 +58,52 @@ function ClaimedPill({ claimed }) {
 export default function LeadsTable({
   leads = [],
   totalRawCount = 0,
+  totalApiCount = 0,
+  isCached = false,
   loading = false,
+  loadingMore = false,
+  hasMore = false,
+  onLoadMore,
+  onViewDetails,
   onExport,
   onSaveLeads,
   saving = false,
   lists = [],
   selectedListId = "",
   onSelectListChange,
-  onQuickCreateList,
+  onCreateList,
 }) {
   const [selected, setSelected] = useState(new Set());
-  const [sortField, setSortField] = useState("name");
+  const [sortField, setSortField] = useState(null);
   const [sortDir, setSortDir] = useState("asc");
+
+  // Create List dialog popover + custom list picker state
+  const [listPickerOpen, setListPickerOpen] = useState(false);
+  const [listDialogOpen, setListDialogOpen] = useState(false);
+  const [creatingList, setCreatingList] = useState(false);
+  const listPopoverRef = useRef(null);
+
+  useEffect(() => {
+    if (!listDialogOpen && !listPickerOpen) return;
+    const handleOutside = (e) => {
+      if (listPopoverRef.current && !listPopoverRef.current.contains(e.target)) {
+        setListDialogOpen(false);
+        setListPickerOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === "Escape") {
+        setListDialogOpen(false);
+        setListPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [listDialogOpen, listPickerOpen]);
 
   const allIds = leads.map((l) => l.id);
   const allSelected = allIds.length > 0 && selected.size === allIds.length;
@@ -81,11 +121,15 @@ export default function LeadsTable({
     });
   };
 
+  // Cycle: asc -> desc -> none (restores API order so Load More never shuffles)
   const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
+    if (sortField !== field) {
       setSortField(field);
+      setSortDir("asc");
+    } else if (sortDir === "asc") {
+      setSortDir("desc");
+    } else {
+      setSortField(null);
       setSortDir("asc");
     }
   };
@@ -100,17 +144,19 @@ export default function LeadsTable({
     );
   };
 
-  const sortedLeads = [...leads].sort((a, b) => {
-    let valA = a[sortField] ?? "";
-    let valB = b[sortField] ?? "";
-    if (typeof valA === "number" && typeof valB === "number") {
-      return sortDir === "asc" ? valA - valB : valB - valA;
-    }
-    const cmp = String(valA).localeCompare(String(valB), undefined, {
-      numeric: true,
-    });
-    return sortDir === "asc" ? cmp : -cmp;
-  });
+  const sortedLeads = sortField
+    ? [...leads].sort((a, b) => {
+        let valA = a[sortField] ?? "";
+        let valB = b[sortField] ?? "";
+        if (typeof valA === "number" && typeof valB === "number") {
+          return sortDir === "asc" ? valA - valB : valB - valA;
+        }
+        const cmp = String(valA).localeCompare(String(valB), undefined, {
+          numeric: true,
+        });
+        return sortDir === "asc" ? cmp : -cmp;
+      })
+    : leads;
 
   const handleSaveSelected = () => {
     if (selected.size === 0) return;
@@ -118,15 +164,30 @@ export default function LeadsTable({
     onSaveLeads?.(selectedLeads);
   };
 
+  const handleCreateListSubmit = async (formValues) => {
+    if (!onCreateList) return;
+    setCreatingList(true);
+    try {
+      const ok = await onCreateList(formValues);
+      if (ok) {
+        setListDialogOpen(false);
+      }
+    } finally {
+      setCreatingList(false);
+    }
+  };
+
+  const activeSelectedList = lists.find((l) => l._id === selectedListId);
+
   return (
     <Tooltip.Provider delayDuration={300}>
       <section
         aria-label="Leads results table"
-        className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+        className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-visible"
       >
         {/* Table toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-sm font-semibold text-slate-800">
               Results
               <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
@@ -135,6 +196,12 @@ export default function LeadsTable({
                   ` (filtered from ${totalRawCount})`}
               </span>
             </h2>
+            {isCached && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/70">
+                <DatabaseZap size={11} />
+                Cached · 0 credits
+              </span>
+            )}
             {selected.size > 0 && (
               <span className="rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-xs font-medium text-[#387ED1]">
                 {selected.size} selected
@@ -143,32 +210,144 @@ export default function LeadsTable({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Target List Picker for Saving */}
-            {leads.length > 0 && onSelectListChange && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
-                <FolderPlus size={13} className="text-[#387ED1] shrink-0" />
-                <select
-                  aria-label="Save to list"
-                  value={selectedListId}
-                  onChange={(e) => {
-                    if (e.target.value === "__create__") {
-                      onQuickCreateList?.();
-                    } else {
-                      onSelectListChange(e.target.value);
-                    }
+            {/* Custom Target List Picker + Anchored Create List Dialog */}
+            {onSelectListChange && (
+              <div className="relative flex items-center gap-2" ref={listPopoverRef}>
+                <button
+                  id="save-to-list-trigger"
+                  type="button"
+                  onClick={() => {
+                    setListDialogOpen(false);
+                    setListPickerOpen((o) => !o);
                   }}
-                  className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none cursor-pointer pr-1"
+                  aria-haspopup="listbox"
+                  aria-expanded={listPickerOpen}
+                  className={`inline-flex h-8.5 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-all cursor-pointer ${
+                    listPickerOpen
+                      ? "border-[#387ED1] bg-[#f0f6ff] text-[#387ED1] ring-2 ring-[#387ED1]/15"
+                      : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white"
+                  }`}
                 >
-                  <option value="">Save to: All Leads (No list)</option>
-                  {lists.map((list) => (
-                    <option key={list._id} value={list._id}>
-                      List: {list.name}
-                    </option>
-                  ))}
-                  {onQuickCreateList && (
-                    <option value="__create__">+ Create new list…</option>
+                  {activeSelectedList ? (
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: activeSelectedList.color || "#387ED1" }}
+                    />
+                  ) : (
+                    <FolderPlus size={13} className="text-[#387ED1] shrink-0" />
                   )}
-                </select>
+                  <span className="max-w-[150px] truncate">
+                    {activeSelectedList ? activeSelectedList.name : "All Saved Leads"}
+                  </span>
+                  <ChevronDown
+                    size={13}
+                    className={`text-slate-400 transition-transform ${
+                      listPickerOpen ? "rotate-180 text-[#387ED1]" : ""
+                    }`}
+                  />
+                </button>
+
+                {onCreateList && (
+                  <button
+                    id="new-list-popover-btn"
+                    type="button"
+                    onClick={() => {
+                      setListPickerOpen(false);
+                      setListDialogOpen((o) => !o);
+                    }}
+                    className={`inline-flex h-8.5 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      listDialogOpen
+                        ? "border-[#387ED1] bg-[#e8f0fb] text-[#387ED1]"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-[#387ED1]/40 hover:bg-[#f0f6ff] hover:text-[#387ED1]"
+                    }`}
+                  >
+                    <FolderPlus size={13} className="text-[#387ED1]" />
+                    <span>New List</span>
+                  </button>
+                )}
+
+                {listPickerOpen && (
+                  <div className="absolute right-0 top-full mt-2 z-50 w-64 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5 dropdown-content">
+                    <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Save leads into
+                    </div>
+                    <div className="max-h-56 overflow-y-auto space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectListChange("");
+                          setListPickerOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                          !selectedListId
+                            ? "bg-[#e8f0fb] font-semibold text-[#387ED1]"
+                            : "text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-slate-300" />
+                          <span>All Saved Leads (No list)</span>
+                        </span>
+                        {!selectedListId && <Check size={13} className="shrink-0" />}
+                      </button>
+
+                      {lists.map((list) => {
+                        const isActive = selectedListId === list._id;
+                        return (
+                          <button
+                            type="button"
+                            key={list._id}
+                            onClick={() => {
+                              onSelectListChange(list._id);
+                              setListPickerOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                              isActive
+                                ? "bg-[#e8f0fb] font-semibold text-[#387ED1]"
+                                : "text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 truncate">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: list.color || "#387ED1" }}
+                              />
+                              <span className="truncate">{list.name}</span>
+                            </span>
+                            {isActive && <Check size={13} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {onCreateList && (
+                      <>
+                        <div className="my-1.5 h-px bg-slate-100" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setListPickerOpen(false);
+                            setListDialogOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#387ED1] hover:bg-[#f0f6ff] transition-colors cursor-pointer"
+                        >
+                          <FolderPlus size={13} />
+                          <span>Create new list…</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {listDialogOpen && onCreateList && (
+                  <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 dropdown-content">
+                    <CreateListDialog
+                      saving={creatingList}
+                      onSubmit={handleCreateListSubmit}
+                      onClose={() => setListDialogOpen(false)}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -178,7 +357,7 @@ export default function LeadsTable({
                   id="save-selected-btn"
                   onClick={handleSaveSelected}
                   disabled={saving}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors shadow-xs"
+                  className="flex h-8.5 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors shadow-xs cursor-pointer"
                 >
                   <Bookmark size={13} />
                   {saving ? "Saving…" : `Save Selected (${selected.size})`}
@@ -187,10 +366,10 @@ export default function LeadsTable({
                 <button
                   id="export-selected-btn"
                   onClick={() => onExport?.(selected)}
-                  className="flex items-center gap-1.5 rounded-lg border border-[#387ED1] px-3.5 py-2 text-xs font-semibold text-[#387ED1] hover:bg-[#e8f0fb] transition-colors"
+                  className="flex h-8.5 items-center gap-1.5 rounded-xl border border-[#387ED1] px-3.5 text-xs font-semibold text-[#387ED1] hover:bg-[#e8f0fb] transition-colors cursor-pointer"
                 >
                   <Download size={13} />
-                  Export Selected ({selected.size})
+                  Export ({selected.size})
                 </button>
               </>
             )}
@@ -199,19 +378,19 @@ export default function LeadsTable({
               id="export-csv-btn"
               onClick={() => onExport?.(new Set(allIds))}
               disabled={leads.length === 0}
-              className="flex items-center gap-1.5 rounded-lg bg-[#387ED1] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#2d6bb5] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+              className="flex h-8.5 items-center gap-1.5 rounded-xl bg-[#387ED1] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#2d6bb5] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.98] cursor-pointer"
             >
               <Download size={13} />
-              Export All to CSV
+              Export CSV
             </button>
           </div>
         </div>
 
         {/* Scrollable table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] border-collapse text-sm">
+          <table className="w-full min-w-[900px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/70">
+              <tr className="border-b border-slate-100 bg-slate-50/80">
                 <th className="w-12 px-4 py-3 text-left">
                   <Checkbox.Root
                     id="select-all-checkbox"
@@ -234,7 +413,7 @@ export default function LeadsTable({
                 </th>
 
                 {[
-                  { label: "Business Name", field: "name" },
+                  { label: "Business", field: "name" },
                   { label: "Category", field: "category" },
                   { label: "Location", field: "city" },
                   { label: "Phone", field: "phone" },
@@ -244,7 +423,7 @@ export default function LeadsTable({
                 ].map(({ label, field }) => (
                   <th
                     key={field}
-                    className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 cursor-pointer select-none hover:text-slate-700 transition-colors"
+                    className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 cursor-pointer select-none hover:text-slate-800 transition-colors"
                     onClick={() => handleSort(field)}
                     aria-sort={
                       sortField === field
@@ -260,7 +439,7 @@ export default function LeadsTable({
                     </span>
                   </th>
                 ))}
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Action
                 </th>
               </tr>
@@ -275,7 +454,13 @@ export default function LeadsTable({
                       <div className="h-4 w-4 rounded bg-slate-200" />
                     </td>
                     <td className="px-4 py-4">
-                      <div className="h-4 w-40 rounded bg-slate-200" />
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-slate-200 shrink-0" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-36 rounded bg-slate-200" />
+                          <div className="h-2.5 w-48 rounded bg-slate-100" />
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-4">
                       <div className="h-4 w-20 rounded bg-slate-200" />
@@ -296,18 +481,18 @@ export default function LeadsTable({
                       <div className="h-4 w-14 rounded bg-slate-200" />
                     </td>
                     <td className="px-4 py-4 text-right">
-                      <div className="ml-auto h-6 w-14 rounded bg-slate-200" />
+                      <div className="ml-auto h-6 w-16 rounded bg-slate-200" />
                     </td>
                   </tr>
                 ))
               ) : leads.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-14 text-center text-slate-400">
                     <div className="mx-auto flex max-w-xs flex-col items-center">
-                      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                      <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                         <MapPin size={18} />
                       </div>
-                      <p className="text-sm font-medium text-slate-700">
+                      <p className="text-sm font-semibold text-slate-700">
                         No leads found matching criteria
                       </p>
                       <p className="mt-1 text-xs text-slate-400">
@@ -319,15 +504,14 @@ export default function LeadsTable({
               ) : (
                 sortedLeads.map((lead, idx) => {
                   const isSelected = selected.has(lead.id);
+                  const photoCount = lead.raw?.totalPhotos;
                   return (
                     <tr
                       key={lead.id || idx}
-                      className={`border-b border-slate-50 transition-colors last:border-0 ${
+                      className={`border-b border-slate-100/80 transition-colors last:border-0 ${
                         isSelected
                           ? "bg-[#f0f6ff]"
-                          : idx % 2 === 0
-                          ? "bg-white hover:bg-slate-50/60"
-                          : "bg-slate-50/30 hover:bg-slate-50/60"
+                          : "bg-white hover:bg-slate-50/75"
                       }`}
                     >
                       {/* Checkbox */}
@@ -349,17 +533,39 @@ export default function LeadsTable({
                         </Checkbox.Root>
                       </td>
 
-                      {/* Business Name */}
+                      {/* Business Name + Avatar */}
                       <td className="px-4 py-3.5">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-slate-900 leading-tight">
-                            {lead.name}
-                          </span>
-                          {lead.address && (
-                            <span className="text-[11px] text-slate-400 truncate max-w-[220px]">
-                              {lead.address}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-3">
+                          <BusinessAvatar
+                            name={lead.name}
+                            logo={lead.raw?.logo}
+                            mainImage={lead.raw?.mainImage}
+                          />
+                          <div className="flex min-w-0 flex-col items-start">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onViewDetails?.(lead)}
+                                className="text-left font-semibold text-slate-900 leading-tight hover:text-[#387ED1] transition-colors cursor-pointer"
+                              >
+                                {lead.name}
+                              </button>
+                              {photoCount > 0 && (
+                                <span
+                                  title={`${photoCount} photos on Google`}
+                                  className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+                                >
+                                  <Camera size={9} />
+                                  {photoCount}
+                                </span>
+                              )}
+                            </div>
+                            {lead.address && (
+                              <span className="mt-0.5 text-[11px] text-slate-400 truncate max-w-[230px]">
+                                {lead.address}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -378,7 +584,7 @@ export default function LeadsTable({
                         {lead.phone ? (
                           <a
                             href={`tel:${lead.phone}`}
-                            className="inline-flex items-center gap-1.5 text-xs text-slate-700 hover:text-[#387ED1] transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-[#387ED1] transition-colors"
                           >
                             <Phone size={12} className="text-slate-400" />
                             {lead.phone}
@@ -393,7 +599,7 @@ export default function LeadsTable({
                       {/* Website */}
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
-                          <WebsitePill hasWebsite={lead.website} />
+                          <WebsitePill hasWebsite={lead.website} url={lead.websiteUrl} />
                           {lead.website && lead.websiteUrl && (
                             <Tooltip.Root>
                               <Tooltip.Trigger asChild>
@@ -432,14 +638,14 @@ export default function LeadsTable({
 
                       {/* Rating */}
                       <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1 text-sm font-medium text-slate-700">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 px-2 py-0.5 text-xs font-semibold text-slate-700">
                           <Star
                             size={12}
                             className="text-amber-400 fill-amber-400 shrink-0"
                           />
                           {lead.rating ? Number(lead.rating).toFixed(1) : "—"}
                           {lead.reviews !== undefined && (
-                            <span className="text-xs text-slate-400">
+                            <span className="font-normal text-slate-400">
                               ({lead.reviews})
                             </span>
                           )}
@@ -449,6 +655,14 @@ export default function LeadsTable({
                       {/* Action */}
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onViewDetails?.(lead)}
+                            title="View Business Details"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#e8f0fb] hover:text-[#387ED1] transition-colors cursor-pointer"
+                          >
+                            <Eye size={14} />
+                          </button>
                           {lead.googleMapsUrl && (
                             <a
                               href={lead.googleMapsUrl}
@@ -464,7 +678,7 @@ export default function LeadsTable({
                             type="button"
                             onClick={() => onSaveLeads?.([lead])}
                             title="Save Lead"
-                            className="flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            className="flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
                           >
                             <Bookmark size={11} />
                             <span>Save</span>
@@ -479,15 +693,41 @@ export default function LeadsTable({
           </table>
         </div>
 
-        {/* Table footer */}
-        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
+        {/* Table footer + Load More pagination */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
           <p className="text-xs text-slate-500">
             Showing{" "}
             <span className="font-medium text-slate-700">{leads.length}</span>{" "}
-            leads
+            {leads.length === 1 ? "lead" : "leads"}
+            {totalApiCount > totalRawCount && (
+              <span className="text-slate-400">
+                {" "}· {totalApiCount.toLocaleString()} total available
+              </span>
+            )}
           </p>
-          <div className="text-xs text-slate-400">
-            Click column headers to sort by Business Name, Rating, etc.
+
+          <div className="flex items-center gap-3">
+            {hasMore && onLoadMore && (
+              <button
+                id="load-more-btn"
+                type="button"
+                onClick={onLoadMore}
+                disabled={loadingMore}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#387ED1] bg-[#e8f0fb] px-4 py-1.5 text-xs font-semibold text-[#387ED1] hover:bg-[#d8e6f8] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    Loading more…
+                  </>
+                ) : (
+                  "Load More Leads"
+                )}
+              </button>
+            )}
+            <span className="text-xs text-slate-400 hidden sm:inline">
+              Click a business name for full details
+            </span>
           </div>
         </div>
       </section>

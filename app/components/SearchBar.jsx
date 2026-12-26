@@ -13,6 +13,7 @@ import {
   Star,
   Check,
   RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import { getCountries, getStatesByCountry } from "../../services/leadApi";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ export default function SearchBar({
 }) {
   const [keyword, setKeyword] = useState("");
   const [limit, setLimit] = useState(10);
+  const [isLimitOpen, setIsLimitOpen] = useState(false);
 
   // Country state
   const [countries, setCountries] = useState([]);
@@ -37,12 +39,14 @@ export default function SearchBar({
   const [states, setStates] = useState([]);
   const [loadingStates, setLoadingStates] = useState(false);
   const [selectedState, setSelectedState] = useState("");
+  const [selectedStateFull, setSelectedStateFull] = useState("");
   const [stateSearch, setStateSearch] = useState("");
   const [isStateOpen, setIsStateOpen] = useState(false);
 
   // Dropdown refs for outside click handling
   const countryRef = useRef(null);
   const stateRef = useRef(null);
+  const limitRef = useRef(null);
 
   // 1. Fetch countries on mount
   useEffect(() => {
@@ -150,6 +154,9 @@ export default function SearchBar({
       if (stateRef.current && !stateRef.current.contains(event.target)) {
         setIsStateOpen(false);
       }
+      if (limitRef.current && !limitRef.current.contains(event.target)) {
+        setIsLimitOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -195,7 +202,9 @@ export default function SearchBar({
     });
   };
 
-  const hasActiveFilters = Object.values(filters || {}).some(Boolean);
+  const activeFilterCount = Object.values(filters || {}).filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
+  const quickKeywords = ["Dentists", "Plumbers", "Restaurants", "Salons", "Real Estate"];
 
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
@@ -213,9 +222,7 @@ export default function SearchBar({
       country: selectedCountry.name,
       countryCode: selectedCountry.isoCode,
       state: selectedState,
-      location: selectedState
-        ? `${selectedState}, ${selectedCountry.name}`
-        : selectedCountry.name,
+      location: selectedStateFull || (selectedState ? `${selectedState}, ${selectedCountry.name}` : selectedCountry.name),
       limit,
       filters,
     });
@@ -223,18 +230,28 @@ export default function SearchBar({
 
   return (
     <section aria-label="Lead search" className="slide-in">
-      <div className="mx-auto max-w-3xl text-center mb-6">
-        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Find High-Intent B2B Leads
-        </h2>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Search Google My Business listings by keyword, country, and state to discover verified prospects.
-        </p>
-      </div>
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-md shadow-slate-200/50">
+        {/* Subtle top ambient gradient */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#e8f0fb]/60 via-[#f8fbff]/40 to-transparent"
+        />
 
-      {/* Main Search Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <form onSubmit={handleSearchSubmit}>
+        <div className="relative mx-auto max-w-2xl text-center mb-6">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#387ED1]/20 bg-[#e8f0fb]/80 px-3 py-1 text-[11px] font-semibold text-[#387ED1]">
+            <Sparkles size={12} />
+            Live Google Business Discovery
+          </span>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Find High-Intent B2B Leads
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Search verified businesses by niche, country, and state—filter outreach opportunities and save directly to custom lists.
+          </p>
+        </div>
+
+        {/* Main Search Form */}
+        <form onSubmit={handleSearchSubmit} className="relative">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-center">
             {/* 1. Keyword Input */}
             <div className="relative md:col-span-4">
@@ -283,6 +300,7 @@ export default function SearchBar({
                         setSelectedCountry(null);
                         setStates([]);
                         setSelectedState("");
+                        setSelectedStateFull("");
                         setStateSearch("");
                       }}
                       className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
@@ -319,6 +337,7 @@ export default function SearchBar({
                             onClick={() => {
                               setSelectedCountry(c);
                               setSelectedState("");
+                              setSelectedStateFull("");
                               setStateSearch("");
                               setIsCountryOpen(false);
                               setCountrySearch("");
@@ -378,6 +397,7 @@ export default function SearchBar({
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedState("");
+                        setSelectedStateFull("");
                       }}
                       className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
                     >
@@ -404,6 +424,7 @@ export default function SearchBar({
                     <div
                       onClick={() => {
                         setSelectedState("");
+                        setSelectedStateFull("");
                         setIsStateOpen(false);
                       }}
                       className="flex cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-50 italic"
@@ -425,6 +446,7 @@ export default function SearchBar({
                             key={s.code || s.cleanName}
                             onClick={() => {
                               setSelectedState(s.cleanName);
+                              setSelectedStateFull(s.fullName || s.cleanName);
                               setIsStateOpen(false);
                               setStateSearch("");
                             }}
@@ -468,11 +490,31 @@ export default function SearchBar({
           </div>
         </form>
 
+        {/* Quick Niche Suggestions */}
+        <div className="relative mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+          <span className="mr-1 font-medium text-slate-400">Try:</span>
+          {quickKeywords.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => setKeyword(sample)}
+              className="rounded-md bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-[#e8f0fb] hover:text-[#387ED1] transition-colors cursor-pointer"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+
         {/* 5. Filter Pills / Buttons Row */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
+        <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mr-1">
             <SlidersHorizontal size={13} className="text-slate-400" />
-            <span>Filters:</span>
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-[#387ED1] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
           </div>
 
           {/* Has Website Button */}
@@ -574,21 +616,54 @@ export default function SearchBar({
               </button>
             )}
 
-            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1">
-              <span className="text-xs text-slate-500">Fetch:</span>
-              <select
+            <div className="relative" ref={limitRef}>
+              <button
                 id="leads-limit-select"
+                type="button"
                 aria-label="Number of leads to fetch"
-                value={limit}
-                onChange={(e) => setLimit(Number(e.target.value))}
-                className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
+                onClick={() => setIsLimitOpen((o) => !o)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-all cursor-pointer ${
+                  isLimitOpen
+                    ? "border-[#387ED1] bg-[#f0f6ff] text-[#387ED1]"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-white"
+                }`}
               >
-                <option value={5}>5 leads (1 credit)</option>
-                <option value={10}>10 leads (1 credit)</option>
-                <option value={25}>25 leads (1 credit)</option>
-                <option value={50}>50 leads (2 credits)</option>
-                <option value={100}>100 leads (4 credits)</option>
-              </select>
+                <span className="text-slate-400">Fetch:</span>
+                <span className="font-semibold text-slate-800">{limit} leads</span>
+                <ChevronDown size={12} className="text-slate-400" />
+              </button>
+
+              {isLimitOpen && (
+                <div className="absolute right-0 bottom-full mb-2 z-50 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5 dropdown-content">
+                  {[
+                    { value: 5, credits: "1 credit" },
+                    { value: 10, credits: "1 credit" },
+                    { value: 25, credits: "1 credit" },
+                    { value: 50, credits: "2 credits" },
+                    { value: 100, credits: "4 credits" },
+                  ].map((opt) => {
+                    const active = limit === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setLimit(opt.value);
+                          setIsLimitOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#e8f0fb] font-semibold text-[#387ED1]"
+                            : "text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span>{opt.value} leads</span>
+                        <span className="text-[11px] text-slate-400">{opt.credits}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

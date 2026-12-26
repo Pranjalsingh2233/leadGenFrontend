@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import { useAuth } from "../context/AuthContext";
@@ -10,7 +11,7 @@ import {
   BarChart, Bar, ResponsiveContainer, Tooltip, Cell,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { Zap, TrendingUp, DollarSign, Activity, Loader2, Search } from "lucide-react";
+import { Zap, TrendingUp, DollarSign, Activity, Search, ArrowRight } from "lucide-react";
 
 export default function ApiUsagePage() {
   const { user, loading: authLoading, updateUser } = useAuth();
@@ -82,7 +83,8 @@ export default function ApiUsagePage() {
 
   const statCards = [
     {
-      label: "Total API Calls",
+      label: "Total API Searches",
+      sub: "All live & cached searches",
       value: summary.totalSearches.toLocaleString(),
       icon: Activity,
       color: "text-[#387ED1]",
@@ -90,6 +92,7 @@ export default function ApiUsagePage() {
     },
     {
       label: "Credits Used",
+      sub: "Consumed on live lookups",
       value: summary.totalCreditsUsed.toLocaleString(),
       icon: Zap,
       color: "text-amber-500",
@@ -97,16 +100,18 @@ export default function ApiUsagePage() {
     },
     {
       label: "Credits Remaining",
+      sub: `${remainingPct}% of ${summary.plan} quota`,
       value: summary.creditsRemaining.toLocaleString(),
       icon: TrendingUp,
-      color: "text-emerald-500",
+      color: "text-emerald-600",
       bg: "bg-emerald-50",
     },
     {
       label: "Total API Cost",
+      sub: "Cumulative DataForSEO spend",
       value: `$${Number(summary.totalCost || 0).toFixed(4)}`,
       icon: DollarSign,
-      color: "text-violet-500",
+      color: "text-violet-600",
       bg: "bg-violet-50",
     },
   ];
@@ -114,54 +119,85 @@ export default function ApiUsagePage() {
   return (
     <div className="flex min-h-screen bg-[#f8f9fb]">
       <Sidebar />
-      <div className="flex flex-1 flex-col pl-64">
+      <div className="flex flex-1 min-w-0 flex-col pl-64">
         <Header />
-        <main className="flex-1 px-6 py-6 space-y-6">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">API Usage</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Monitor your real-time credit balance, searches, and DataForSEO costs.
-            </p>
+        <main className="flex-1 min-w-0 px-6 py-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">API Usage &amp; Credits</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Monitor your real-time credit balance, search volume, and DataForSEO costs.
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#387ED1] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2d6bb5] transition-colors"
+            >
+              <Search size={13} />
+              Run New Search
+              <ArrowRight size={13} />
+            </Link>
           </div>
 
           {loading ? (
-            <div className="flex items-center justify-center py-24 text-slate-400">
-              <Loader2 size={24} className="animate-spin mr-2" />
-              Loading API usage…
+            <div className="space-y-6 animate-pulse">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-32 rounded-2xl border border-slate-200 bg-white p-5">
+                    <div className="h-9 w-9 rounded-xl bg-slate-200" />
+                    <div className="mt-4 h-6 w-20 rounded bg-slate-200" />
+                    <div className="mt-2 h-3 w-28 rounded bg-slate-100" />
+                  </div>
+                ))}
+              </div>
+              <div className="h-28 rounded-2xl border border-slate-200 bg-white" />
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="h-64 rounded-2xl border border-slate-200 bg-white" />
+                <div className="h-64 rounded-2xl border border-slate-200 bg-white" />
+              </div>
             </div>
           ) : (
             <>
               {/* Stat Cards */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {statCards.map(({ label, value, icon: Icon, color, bg }) => (
-                  <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                {statCards.map(({ label, sub, value, icon: Icon, color, bg }) => (
+                  <div
+                    key={label}
+                    className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs hover:shadow-md transition-all"
+                  >
                     <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${bg}`}>
                       <Icon size={17} className={color} />
                     </div>
-                    <p className="mt-3 text-2xl font-bold text-slate-900">{value}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{label}</p>
+                    <p className="mt-3 text-2xl font-bold text-slate-900 tracking-tight">{value}</p>
+                    <p className="text-xs font-semibold text-slate-700 mt-0.5">{label}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{sub}</p>
                   </div>
                 ))}
               </div>
 
               {/* Credit Progress Bar */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-800">
-                    Credit Balance — {summary.plan} Plan
-                  </h3>
-                  <span className="text-xs text-slate-500">
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-sm font-semibold text-slate-800">
+                      Credit Balance
+                    </h3>
+                    <span className="rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#387ED1]">
+                      {summary.plan} Plan
+                    </span>
+                  </div>
+                  <span className="text-xs font-medium text-slate-600">
                     {summary.creditsRemaining.toLocaleString()} / {summary.planCreditsLimit.toLocaleString()} remaining
                   </span>
                 </div>
-                <div className="h-3 w-full rounded-full bg-slate-100">
+                <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-3 rounded-full bg-[#387ED1] transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[#387ED1] to-[#60a5fa] transition-all duration-300"
                     style={{ width: `${remainingPct}%` }}
                   />
                 </div>
-                <p className="mt-2 text-xs text-slate-400">
-                  {remainingPct}% of plan credits remaining · 1 credit per 25 leads searched
+                <p className="mt-2.5 text-xs text-slate-400">
+                  {remainingPct}% of plan credits remaining · 1 credit per 25 leads searched · Cached searches cost 0 credits
                 </p>
               </div>
 

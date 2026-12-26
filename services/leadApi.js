@@ -19,19 +19,33 @@ export const getStatesByCountry = async (countryCode) => {
 export const searchLeads = async ({
   keyword,
   location,
+  countryCode = "",
+  locationCoordinate = "",
+  offset = 0,
+  offsetToken = null,
   categories = [],
   limit = 10,
   minRating = 0,
   isClaimed,
+  hasWebsite = false,
+  noWebsite = false,
+  hasPhone = false,
   orderBy = "rating.value,desc",
 }) => {
   const response = await apiClient.post("/lead/search", {
     keyword,
     location,
+    ...(countryCode && { countryCode }),
+    ...(locationCoordinate && { locationCoordinate }),
+    ...(offsetToken && { offsetToken }),
+    ...(offset > 0 && { offset }),
     categories,
     limit,
     minRating,
     isClaimed,
+    ...(hasWebsite && { hasWebsite }),
+    ...(noWebsite && { noWebsite }),
+    ...(hasPhone && { hasPhone }),
     orderBy,
   });
   return response.data;

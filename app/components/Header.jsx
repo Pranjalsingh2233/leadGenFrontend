@@ -1,13 +1,22 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { User, ChevronDown, Settings, LogOut, CreditCard, Bell, Zap } from "lucide-react";
+import { User, ChevronDown, Settings, LogOut, CreditCard, Zap } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
+
+const PAGE_TITLES = {
+  "/": "Lead Search",
+  "/saved-lists": "Saved Lists",
+  "/api-usage": "API Usage",
+  "/settings": "Settings",
+};
 
 export default function Header() {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const pageTitle = PAGE_TITLES[pathname] || "Dashboard";
 
   const username = typeof user === "object" && user !== null
     ? user.username
@@ -25,21 +34,28 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-sm">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 backdrop-blur-xs px-6 shadow-xs">
       {/* Left: Page title */}
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold text-slate-800 tracking-tight">
-          Lead Search
+          {pageTitle}
         </h1>
-        <span className="rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-xs font-medium text-[#387ED1]">
-          Beta
-        </span>
+        {pathname === "/" && (
+          <span className="rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-xs font-medium text-[#387ED1]">
+            Live Search
+          </span>
+        )}
       </div>
 
-      {/* Right: Credits + Notifications + Profile */}
-      <div className="flex items-center gap-4">
+      {/* Right: Credits + Profile */}
+      <div className="flex items-center gap-3">
         {/* API Credits */}
-        <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5">
+        <button
+          type="button"
+          onClick={() => router.push("/api-usage")}
+          title="View API usage & credits"
+          className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 hover:border-[#387ED1]/40 hover:bg-[#f0f6ff] transition-colors cursor-pointer"
+        >
           <Zap size={14} className="text-amber-500 fill-amber-500" />
           <span className="text-sm font-medium text-slate-700">
             <span className="text-[#387ED1] font-semibold">
@@ -50,15 +66,6 @@ export default function Header() {
             </span>
           </span>
           <span className="text-xs text-slate-400">credits</span>
-        </div>
-
-        {/* Notification Bell */}
-        <button
-          aria-label="Notifications"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 transition-colors"
-        >
-          <Bell size={16} />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#387ED1]" />
         </button>
 
         {/* Profile Dropdown */}
