@@ -2,8 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "./components/Sidebar";
-import Header from "./components/Header";
+import DashboardShell from "./components/DashboardShell";
 import SearchBar from "./components/SearchBar";
 import SummaryCards from "./components/SummaryCards";
 import LeadsTable from "./components/LeadsTable";
@@ -15,7 +14,7 @@ import { useAuth } from "./context/AuthContext";
 import { Search, SlidersHorizontal, BookmarkCheck, Zap } from "lucide-react";
 
 export default function DashboardPage() {
-  const { user, loading: Loading, updateUser } = useAuth();
+  const { user, loading: authLoading, updateUser } = useAuth();
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
@@ -320,17 +319,8 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fb]">
-      {/* Sidebar */}
-      <Sidebar />
-
-      {/* Main area — offset by sidebar width */}
-      <div className="flex flex-1 min-w-0 flex-col pl-64">
-        {/* Sticky header */}
-        <Header />
-
-        {/* Page content */}
-        <main className="flex-1 min-w-0 px-6 py-6 space-y-6">
+    <>
+      <DashboardShell mainClassName="space-y-6">
           {/* Hero Search with Country & State dropdowns and Filters */}
           <SearchBar
             onSearch={handleSearch}
@@ -427,15 +417,7 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
-        </main>
-
-        {/* Footer */}
-        <footer className="border-t border-slate-200 bg-white px-6 py-3">
-          <p className="text-xs text-slate-400 text-center">
-            © 2026 LeadGen Pro · Data sourced from Google My Business & DataForSEO
-          </p>
-        </footer>
-      </div>
+      </DashboardShell>
 
       {/* Business Detail Slide-over Drawer */}
       <LeadDetailDrawer
@@ -444,6 +426,6 @@ export default function DashboardPage() {
         onSaveLead={(lead) => handleSaveLeads([lead])}
         saving={saving}
       />
-    </div>
+    </>
   );
 }

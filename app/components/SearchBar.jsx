@@ -604,7 +604,7 @@ export default function SearchBar({
           </button>
 
           {/* Reset Filters + Results Limit Selector */}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="flex w-full sm:w-auto sm:ml-auto items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0">
             {hasActiveFilters && (
               <button
                 type="button"
@@ -634,7 +634,7 @@ export default function SearchBar({
               </button>
 
               {isLimitOpen && (
-                <div className="absolute right-0 bottom-full mb-2 z-50 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5 dropdown-content">
+                <div className="absolute left-0 sm:left-auto sm:right-0 bottom-full mb-2 z-50 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5 dropdown-content">
                   {[
                     { value: 5, credits: "1 credit" },
                     { value: 10, credits: "1 credit" },

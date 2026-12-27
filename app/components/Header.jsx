@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { User, ChevronDown, Settings, LogOut, CreditCard, Zap } from "lucide-react";
+import { User, ChevronDown, Settings, LogOut, CreditCard, Zap, Menu } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 
@@ -12,7 +12,7 @@ const PAGE_TITLES = {
   "/settings": "Settings",
 };
 
-export default function Header() {
+export default function Header({ onMenuClick }) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -34,48 +34,58 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 backdrop-blur-xs px-6 shadow-xs">
-      {/* Left: Page title */}
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-800 tracking-tight">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur-xs px-4 sm:px-6 shadow-xs">
+      {/* Left: Mobile Menu + Page title */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        {onMenuClick && (
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 lg:hidden cursor-pointer"
+          >
+            <Menu size={18} />
+          </button>
+        )}
+        <h1 className="truncate text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
           {pageTitle}
         </h1>
         {pathname === "/" && (
-          <span className="rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-xs font-medium text-[#387ED1]">
+          <span className="hidden sm:inline-flex rounded-full bg-[#e8f0fb] px-2.5 py-0.5 text-xs font-medium text-[#387ED1]">
             Live Search
           </span>
         )}
       </div>
 
       {/* Right: Credits + Profile */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* API Credits */}
         <button
           type="button"
           onClick={() => router.push("/api-usage")}
           title="View API usage & credits"
-          className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 hover:border-[#387ED1]/40 hover:bg-[#f0f6ff] transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 sm:px-3.5 py-1.5 hover:border-[#387ED1]/40 hover:bg-[#f0f6ff] transition-colors cursor-pointer"
         >
-          <Zap size={14} className="text-amber-500 fill-amber-500" />
-          <span className="text-sm font-medium text-slate-700">
+          <Zap size={14} className="text-amber-500 fill-amber-500 shrink-0" />
+          <span className="text-xs sm:text-sm font-medium text-slate-700">
             <span className="text-[#387ED1] font-semibold">
               {typeof user === "object" && user?.credits !== undefined ? user.credits.toLocaleString() : "50"}
             </span>
-            <span className="text-slate-400">
+            <span className="hidden sm:inline text-slate-400">
               {" "}/ {typeof user === "object" && user?.planCreditsLimit !== undefined ? user.planCreditsLimit.toLocaleString() : "50"}
             </span>
           </span>
-          <span className="text-xs text-slate-400">credits</span>
+          <span className="hidden sm:inline text-xs text-slate-400">credits</span>
         </button>
 
         {/* Profile Dropdown */}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1.5 pl-2 pr-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none">
+            <button className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-2 sm:pl-2 sm:pr-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none cursor-pointer">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#387ED1] text-white text-xs font-semibold">
                 {initials}
               </div>
-              <span className="hidden sm:block">{username}</span>
+              <span className="hidden sm:block max-w-[120px] truncate">{username}</span>
               <ChevronDown size={14} className="text-slate-400" />
             </button>
           </DropdownMenu.Trigger>

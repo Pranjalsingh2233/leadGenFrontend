@@ -2,8 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Sidebar from "../components/Sidebar";
-import Header from "../components/Header";
+import DashboardShell from "../components/DashboardShell";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import {
@@ -63,11 +62,7 @@ export default function SettingsPage() {
       : 0;
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fb]">
-      <Sidebar />
-      <div className="flex flex-1 min-w-0 flex-col pl-64">
-        <Header />
-        <main className="flex-1 min-w-0 px-6 py-6 space-y-6 max-w-4xl">
+    <DashboardShell mainClassName="space-y-6 max-w-4xl" footerText="© 2026 LeadGen Pro">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Account Settings</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -206,11 +201,6 @@ export default function SettingsPage() {
               </SettingsSection>
             </div>
           </div>
-        </main>
-        <footer className="border-t border-slate-200 bg-white px-6 py-3">
-          <p className="text-xs text-slate-400 text-center">© 2026 LeadGen Pro</p>
-        </footer>
-      </div>
-    </div>
+    </DashboardShell>
   );
 }

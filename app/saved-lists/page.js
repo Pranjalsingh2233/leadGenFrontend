@@ -1,8 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "../components/Sidebar";
-import Header from "../components/Header";
+import DashboardShell from "../components/DashboardShell";
 import LeadDetailDrawer from "../components/LeadDetailDrawer";
 import CreateListDialog, { LIST_COLORS } from "../components/CreateListDialog";
 import BusinessAvatar from "../components/BusinessAvatar";
@@ -687,11 +686,8 @@ export default function SavedListsPage() {
   if (authLoading) return null;
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fb]">
-      <Sidebar />
-      <div className="flex flex-1 min-w-0 flex-col pl-64">
-        <Header />
-        <main className="flex-1 min-w-0 px-6 py-6 space-y-5">
+    <>
+      <DashboardShell mainClassName="space-y-5" footerText="© 2026 LeadGen Pro">
           {/* Page Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -724,7 +720,7 @@ export default function SavedListsPage() {
                 </button>
 
                 {modalOpen && !editingList && (
-                  <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 top-full mt-2 z-50 w-[min(22rem,calc(100vw-2rem))] sm:w-96 animate-in fade-in zoom-in-95 duration-100">
                     {renderListFormCard()}
                   </div>
                 )}
@@ -870,7 +866,7 @@ export default function SavedListsPage() {
               </button>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-visible">
+            <div className="min-w-0 rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden lg:overflow-visible">
               {/* Table Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -893,15 +889,15 @@ export default function SavedListsPage() {
                 </div>
 
                 {/* Search + Status Filter + Bulk Actions */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
+                <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+                  <div className="relative flex-1 sm:flex-initial min-w-[160px]">
                     <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Filter saved leads…"
-                      className="h-8.5 w-44 sm:w-52 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#387ED1] focus:bg-white focus:outline-none transition-all"
+                      className="h-8.5 w-full sm:w-52 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#387ED1] focus:bg-white focus:outline-none transition-all"
                     />
                   </div>
 
@@ -1001,7 +997,7 @@ export default function SavedListsPage() {
               </div>
 
               <div className="overflow-x-auto lg:overflow-visible">
-                <table className="w-full text-sm border-collapse">
+                <table className="w-full min-w-[760px] lg:min-w-0 text-sm border-collapse">
                   <thead>
                     <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="w-10 px-3.5 py-3 text-left">
@@ -1199,11 +1195,7 @@ export default function SavedListsPage() {
               </div>
             </div>
           )}
-        </main>
-        <footer className="border-t border-slate-200 bg-white px-6 py-3">
-          <p className="text-xs text-slate-400 text-center">© 2026 LeadGen Pro</p>
-        </footer>
-      </div>
+      </DashboardShell>
 
       {/* Edit List Modal */}
       {modalOpen && editingList && (
@@ -1220,6 +1212,6 @@ export default function SavedListsPage() {
         isSavedLead
         onClose={() => setDetailLead(null)}
       />
-    </div>
+    </>
   );
 }

@@ -2,8 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Sidebar from "../components/Sidebar";
-import Header from "../components/Header";
+import DashboardShell from "../components/DashboardShell";
 import { useAuth } from "../context/AuthContext";
 import apiClient from "../../services/apiClient";
 import { toast } from "sonner";
@@ -117,11 +116,7 @@ export default function ApiUsagePage() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fb]">
-      <Sidebar />
-      <div className="flex flex-1 min-w-0 flex-col pl-64">
-        <Header />
-        <main className="flex-1 min-w-0 px-6 py-6 space-y-6">
+    <DashboardShell mainClassName="space-y-6" footerText="© 2026 LeadGen Pro">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-slate-900">API Usage &amp; Credits</h2>
@@ -141,7 +136,7 @@ export default function ApiUsagePage() {
 
           {loading ? (
             <div className="space-y-6 animate-pulse">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="h-32 rounded-2xl border border-slate-200 bg-white p-5">
                     <div className="h-9 w-9 rounded-xl bg-slate-200" />
@@ -159,7 +154,7 @@ export default function ApiUsagePage() {
           ) : (
             <>
               {/* Stat Cards */}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {statCards.map(({ label, sub, value, icon: Icon, color, bg }) => (
                   <div
                     key={label}
@@ -204,7 +199,7 @@ export default function ApiUsagePage() {
               {/* Charts Grid */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Monthly Usage Chart */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
                   <h3 className="text-sm font-semibold text-slate-800 mb-5">
                     Monthly API Searches (Last 6 Months)
                   </h3>
@@ -227,7 +222,7 @@ export default function ApiUsagePage() {
                 </div>
 
                 {/* Cost Over Time */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
                   <h3 className="text-sm font-semibold text-slate-800 mb-5">
                     Monthly DataForSEO Cost ($)
                   </h3>
@@ -310,11 +305,6 @@ export default function ApiUsagePage() {
               </div>
             </>
           )}
-        </main>
-        <footer className="border-t border-slate-200 bg-white px-6 py-3">
-          <p className="text-xs text-slate-400 text-center">© 2026 LeadGen Pro</p>
-        </footer>
-      </div>
-    </div>
+    </DashboardShell>
   );
 }

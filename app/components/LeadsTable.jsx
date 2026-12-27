@@ -267,7 +267,7 @@ export default function LeadsTable({
                 )}
 
                 {listPickerOpen && (
-                  <div className="absolute right-0 top-full mt-2 z-50 w-64 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5 dropdown-content">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 z-50 w-[min(16rem,calc(100vw-3rem))] rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5 dropdown-content">
                     <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Save leads into
                     </div>
@@ -340,7 +340,7 @@ export default function LeadsTable({
                 )}
 
                 {listDialogOpen && onCreateList && (
-                  <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 dropdown-content">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 z-50 w-[min(22rem,calc(100vw-2.5rem))] sm:w-96 dropdown-content">
                     <CreateListDialog
                       saving={creatingList}
                       onSubmit={handleCreateListSubmit}
